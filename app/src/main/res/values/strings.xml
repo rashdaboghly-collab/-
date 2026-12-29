@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">أبو غالي</string>
+    <string name="brand_full_title">أبو غالي للحوم المصنعة</string>
+    <string name="brand_subtitle">إدارة الأصناف وتحديث الأسعار الفوري</string>
+
+    <string name="nav_catalog">الأصناف</string>
+    <string name="nav_pricing">الأسعار</string>
+    <string name="nav_history">السجل</string>
+    <string name="nav_summary">القائمة</string>
+
+    <string name="sign_in_with_google">تسجيل الدخول بحساب Google</string>
+    <string name="sign_out">تسجيل الخروج</string>
+    <string name="auth_feature_prices">تعديل أسعار فردي وجماعي فوري</string>
+    <string name="auth_feature_sync">حفظ سحابي آمن لجميع أصنافك</string>
+    <string name="auth_feature_share">مشاركة قائمة الأسعار اليومية بسهولة</string>
+
+    <string name="search_placeholder">ابحث باسم الصنف أو الكود…</string>
+    <string name="add_product">إضافة صنف</string>
+    <string name="edit_product">تعديل الصنف</string>
+    <string name="delete_product">حذف الصنف</string>
+    <string name="save">حفظ</string>
+    <string name="cancel">إلغاء</string>
+    <string name="confirm">تأكيد</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="load_starter_catalog">إضافة أصناف أبو غالي الافتراضية</string>
+    <string name="share_price_list">مشاركة قائمة الأسعار</string>
+    <string name="copy_price_list">نسخ القائمة</string>
+</resources>

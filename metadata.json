@@ -1,0 +1,6 @@
+{
+  "name": "أبو غالي",
+  "description": "إدارة أصناف وأسعار أبو غالي للحوم المصنعة مع تعديل فوري، بحث، وتنظيم الأقسام وسجل تغييرات الأسعار",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Processed meat item sold by Abu Ghaly with editable pricing, unit, category, and availability.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching the parent users/{userId} path."
+        },
+        "name": {
+          "type": "string",
+          "description": "Arabic or bilingual product display name (1-80 characters)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["BURGER_KOFTA", "SAUSAGE", "COLD_CUTS", "SMOKED", "READY_TO_COOK", "OTHER"],
+          "description": "Product category enum matching Kotlin ProductCategory.name."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Pricing unit label such as كيلو, نصف كيلو, عبوة, قطعة (1-30 characters)."
+        },
+        "price": {
+          "type": "number",
+          "description": "Current retail price (> 0 and <= 100000)."
+        },
+        "wholesalePrice": {
+          "type": "number",
+          "description": "Optional wholesale price (> 0 and <= 100000)."
+        },
+        "sku": {
+          "type": "string",
+          "description": "Optional short internal item code (up to 30 characters)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional product notes, spices, or packaging details (up to 300 characters)."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether the product is currently available for sale."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp. Clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "category", "unit", "price", "available", "createdAt", "updatedAt"]
+    },
+    "PriceHistoryEntry": {
+      "title": "PriceHistoryEntry",
+      "description": "Audit log record capturing every price creation or adjustment for a product.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching the parent users/{userId} path."
+        },
+        "productId": {
+          "type": "string",
+          "description": "ID of the related product document."
+        },
+        "productName": {
+          "type": "string",
+          "description": "Snapshot of the product name at the time of the price change (1-80 characters)."
+        },
+        "oldPrice": {
+          "type": "number",
+          "description": "Previous retail price (>= 0 and <= 100000)."
+        },
+        "newPrice": {
+          "type": "number",
+          "description": "New retail price (> 0 and <= 100000)."
+        },
+        "changeType": {
+          "type": "string",
+          "enum": ["MANUAL", "BULK_PERCENT", "BULK_FIXED", "INITIAL"],
+          "description": "Source of the price update matching Kotlin PriceChangeType.name."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional explanation or batch description (up to 200 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Change timestamp. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "productId", "productName", "oldPrice", "newPrice", "changeType", "createdAt"]
+    },
+    "ShopPreferences": {
+      "title": "ShopPreferences",
+      "description": "Per-user shop display preferences used for price list sharing and UI theme.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching the parent users/{userId} path."
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Display shop title shown on shared price lists (1-80 characters)."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Short currency symbol or label such as ج.م (1-15 characters)."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional shop contact phone printed on shared price lists (up to 30 characters)."
+        },
+        "darkTheme": {
+          "type": "boolean",
+          "description": "Optional flag for dark appearance preference."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "shopName", "currency", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Private processed meat catalog items owned by the signed-in user."
+    },
+    "/users/{userId}/priceHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/PriceHistoryEntry" },
+      "description": "Chronological price adjustment history entries owned by the signed-in user."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ShopPreferences" },
+      "description": "Per-user shop preferences document (uses fixed ID 'preferences')."
+    }
+  }
+}

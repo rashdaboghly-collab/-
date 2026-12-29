@@ -1,0 +1,149 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCategory(category) {
+      return category in ['BURGER_KOFTA', 'SAUSAGE', 'COLD_CUTS', 'SMOKED', 'READY_TO_COOK', 'OTHER'];
+    }
+
+    function isValidChangeType(changeType) {
+      return changeType in ['MANUAL', 'BULK_PERCENT', 'BULK_FIXED', 'INITIAL'];
+    }
+
+    function isValidPriceNumber(val) {
+      return (val is int || val is float) && val > 0 && val <= 100000;
+    }
+
+    function isValidNonNegativePrice(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100000;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidProduct(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.category is string && isValidCategory(data.category) &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30 &&
+             isValidPriceNumber(data.price) &&
+             data.available is bool &&
+             (!('wholesalePrice' in data) || isValidPriceNumber(data.wholesalePrice)) &&
+             (!('sku' in data) || (data.sku is string && data.sku.size() <= 30)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    function isValidPriceHistoryEntry(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidId(data.productId) &&
+             data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 80 &&
+             isValidNonNegativePrice(data.oldPrice) &&
+             isValidPriceNumber(data.newPrice) &&
+             data.changeType is string && isValidChangeType(data.changeType) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200));
+    }
+
+    function isValidShopPreferences(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 80 &&
+             data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 15 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             (!('darkTheme' in data) || data.darkTheme is bool);
+    }
+
+    // --- User-Scoped Subcollections ---
+    match /users/{userId}/products/{productId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(productId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(productId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'category', 'unit', 'price', 'available', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'category', 'unit', 'price', 'wholesalePrice', 'sku', 'notes', 'available', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidProduct(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(productId) &&
+                       isValidProduct(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         // Action: Full product edit
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'unit', 'price', 'wholesalePrice', 'sku', 'notes', 'available', 'updatedAt']) ||
+                         // Action: Quick price update
+                         incoming().diff(existing()).affectedKeys().hasOnly(['price', 'updatedAt']) ||
+                         // Action: Quick availability toggle
+                         incoming().diff(existing()).affectedKeys().hasOnly(['available', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(productId);
+    }
+
+    match /users/{userId}/priceHistory/{entryId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(entryId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(entryId) &&
+                       incoming().keys().hasAll(['userId', 'productId', 'productName', 'oldPrice', 'newPrice', 'changeType', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'productId', 'productName', 'oldPrice', 'newPrice', 'changeType', 'note', 'createdAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidPriceHistoryEntry(incoming(), userId);
+
+      // Append-only audit trail (no updates allowed)
+      allow update: if false;
+
+      allow delete: if isOwner(userId) && isValidId(entryId);
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && settingId == 'preferences';
+
+      allow create: if isOwner(userId) &&
+                       settingId == 'preferences' &&
+                       incoming().keys().hasAll(['userId', 'shopName', 'currency', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'shopName', 'currency', 'phone', 'darkTheme', 'updatedAt']) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidShopPreferences(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       settingId == 'preferences' &&
+                       isValidShopPreferences(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'currency', 'phone', 'darkTheme', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && settingId == 'preferences';
+    }
+  }
+}
